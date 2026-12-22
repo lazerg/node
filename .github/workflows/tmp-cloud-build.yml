@@ -1,0 +1,32 @@
+name: tmp-cloud-build
+on:
+  push:
+    branches: [ci/tmp-cloud-build]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build ccache
+      - name: ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: ccache-node-${{ github.sha }}
+          restore-keys: ccache-node-
+      - name: Build
+        run: |
+          export CC="ccache gcc" CXX="ccache g++" CCACHE_MAXSIZE=2G
+          ./configure --ninja
+          make -j"$(nproc)"
+          ccache -s
+      - name: Smoke
+        run: ./node -p "process.version + ' ' + process.arch"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: node-linux-x64
+          path: out/Release/node
+          retention-days: 3
